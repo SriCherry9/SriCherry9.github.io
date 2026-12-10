@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Aisle: walk, read, compare, decide</title>
+  <meta name="description" content="Walk a grocery aisle, read a product's ingredients and allergens, compare two similar products with ring charts and a heatmap, and decide what to buy.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="is-intro">
+  <!-- Shared drawing resources: greyscale shading, hatching and the threshold filters.
+       Kept off-screen (not display:none, which breaks gradient references). -->
+  <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="sR" cx=".35" cy=".3" r=".8">
+        <stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#f0f0f0"/>
+        <stop offset=".72" stop-color="#a0a0a0"/><stop offset="1" stop-color="#666"/>
+      </radialGradient>
+      <radialGradient id="sRd" cx=".35" cy=".3" r=".85">
+        <stop offset="0" stop-color="#dcdcdc"/><stop offset=".55" stop-color="#8a8a8a"/><stop offset="1" stop-color="#3c3c3c"/>
+      </radialGradient>
+      <linearGradient id="sH" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stop-color="#b8b8b8"/><stop offset=".22" stop-color="#fff"/>
+        <stop offset=".55" stop-color="#e2e2e2"/><stop offset=".86" stop-color="#8e8e8e"/><stop offset="1" stop-color="#606060"/>
+      </linearGradient>
+      <linearGradient id="sHd" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stop-color="#6a6a6a"/><stop offset=".25" stop-color="#9a9a9a"/>
+        <stop offset=".6" stop-color="#555"/><stop offset="1" stop-color="#2c2c2c"/>
+      </linearGradient>
+      <linearGradient id="sV" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#787878"/>
+      </linearGradient>
+      <linearGradient id="sVd" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stop-color="#b4b4b4"/><stop offset="1" stop-color="#444"/>
+      </linearGradient>
+      <pattern id="hA" width="4.2" height="4.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="4.2" height="4.2" fill="#fff"/><rect width="4.2" height="1.3" fill="#111"/>
+      </pattern>
+      <pattern id="hB" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="6" height="6" fill="#fff"/><rect width="6" height="1.3" fill="#111"/><rect width="1.3" height="6" fill="#111"/>
+      </pattern>
+      <pattern id="dt" width="5.5" height="5.5" patternUnits="userSpaceOnUse">
+        <rect width="5.5" height="5.5" fill="#e4e4e4"/><circle cx="1.6" cy="1.6" r="1.15" fill="#222"/><circle cx="4.3" cy="4.2" r=".8" fill="#222"/>
+      </pattern>
+
+      <!-- THRESHOLD: wobble the lines a touch, add grain, then cut to pure black / white.
+           Output is white where there is ink, so it can be used as a mask. -->
+      <!-- BODY: silhouette with a fine dotted edge (pastel fill). TONE plates: dark linework, mid shading. -->
+            <!-- WATERCOLOUR: soft blotches (wet-in-wet), pigment pooling at the edge, tonal glaze, granulation -->
+      <!-- RISO TYPE: slightly uneven stencil edge + speckled, patchy ink coverage -->
+      <filter id="riso-type" x="-3%" y="-8%" width="106%" height="116%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="2" result="w"/>
+        <feDisplacementMap in="SourceGraphic" in2="w" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="d"/>
+        <feTurbulence type="fractalNoise" baseFrequency="0.85 0.7" numOctaves="2" seed="7" result="fine"/>
+        <feColorMatrix in="fine" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  5 0 0 0 -1.25" result="speck"/>
+        <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="3" seed="12" result="blot"/>
+        <feColorMatrix in="blot" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  3.2 0 0 0 -0.55" result="patch"/>
+        <feComposite in="speck" in2="patch" operator="arithmetic" k1="0.7" k2="0.55" k3="0.2" k4="0" result="m"/>
+        <feComposite in="d" in2="m" operator="in"/>
+      </filter>
+      <!-- small text: just a touch of wobble -->
+      <filter id="riso-s" x="-3%" y="-15%" width="106%" height="130%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="3" result="w"/>
+        <feDisplacementMap in="SourceGraphic" in2="w" scale="1.1" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <!-- ink grain for solid shapes (the circles) -->
+      <filter id="inkgrain" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.9 0.8" numOctaves="2" seed="5" result="f"/>
+        <feColorMatrix in="f" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  4 0 0 0 -0.8" result="sp"/>
+        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="3" seed="9" result="b"/>
+        <feColorMatrix in="b" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.6 0 0 0 -0.2" result="pa"/>
+        <feComposite in="sp" in2="pa" operator="arithmetic" k1="0.8" k2="0.35" k3="0.25" k4="0" result="m"/>
+        <feComposite in="SourceGraphic" in2="m" operator="in"/>
+      </filter>
+          <!-- CRAYON / GOUACHE: ragged silhouette, hard-edged streaky colour blocks, dry-brush tooth, drawn contours -->
+    </defs>
+  </svg>
+
+
+  <!-- INTRO: the store, printed in two inks. Doors slide open, the aisle follows. -->
+  <div id="intro" class="intro" role="region" aria-label="Store entrance">
+    <div class="intro-stage" id="intro-stage">
+      <div class="store" role="img" aria-label="Crayon drawing of a grocery store entrance, its glass doors about to slide open">
+        <img id="clouds" class="st-layer" src="art/store-clouds.webp" alt="" width="1440" height="1040" decoding="async">
+        <img class="st-layer" src="art/store-scene.webp" alt="" width="1440" height="1040" decoding="async">
+        <img id="doorL" class="st-layer" src="art/store-door-l.webp" alt="" width="1440" height="1040" decoding="async">
+        <img id="doorR" class="st-layer" src="art/store-door-r.webp" alt="" width="1440" height="1040" decoding="async">
+      </div>
+    </div>
+    <div class="intro-bar">
+      <p id="intro-line" class="intro-line" role="status">Stocking the shelves&hellip;</p>
+      <button type="button" id="intro-skip" class="btn">Walk in now</button>
+    </div>
+  </div>
+
+  <a class="skip-link" href="#aisle-section">Skip to the aisle</a>
+
+  <header class="topbar" inert>
+    <h1><span class="t-pink">The</span> <span class="t-blue">Aisle</span></h1>
+    <p class="tagline">Walk in, pick a shelf, read the label, compare two, decide.</p>
+  </header>
+
+  <main inert>
+    <p id="status" class="sr-only" role="status" aria-live="polite"></p>
+    <p id="loading" class="message">Stocking the shelves&hellip;</p>
+    <p id="error" class="message message--error" role="alert" hidden></p>
+
+    <!-- 01 WALK THE AISLE -->
+    <section id="aisle-section" class="section" aria-labelledby="aisle-h" hidden>
+      <h2 id="aisle-h" class="sr-only">The aisle: 24 products</h2>
+
+      <div class="sticky-bar">
+      <div class="controls">
+        <div class="filters" role="group" aria-labelledby="filter-label">
+          <span id="filter-label" class="filters-label">Avoid:</span>
+          <div id="filter-chips" class="chips"></div>
+        </div>
+        <button type="button" id="insights-btn" class="btn btn--solid" aria-haspopup="dialog">Aisle insights</button>
+      </div>
+
+      <div class="cat-key">
+        <p class="cat-key-title" id="cat-key-title">One colour per food category</p>
+        <ul id="cat-key" class="cat-key-list" aria-labelledby="cat-key-title" tabindex="0"></ul>
+      </div>
+      </div>
+
+      <ul id="aisle" class="aisle" aria-label="Products in the aisle"></ul>
+
+    </section>
+
+  </main>
+
+  <!-- compare tray -->
+  <div id="tray" class="tray" hidden>
+    <button type="button" id="tray-clear" class="btn">Clear</button>
+    <p id="tray-text" class="tray-text" aria-live="polite"></p>
+    <div id="tray-swap" class="tray-swap" role="group" aria-labelledby="tray-swap-q" hidden>
+      <p id="tray-swap-q" class="tray-text"></p>
+      <button type="button" id="swap-0" class="btn"></button>
+      <button type="button" id="swap-1" class="btn"></button>
+    </div>
+    <button type="button" id="tray-go" class="btn btn--solid" aria-haspopup="dialog">Compare</button>
+  </div>
+
+  <!-- PRODUCT LABEL: a paper receipt -->
+  <dialog id="product-dialog" class="dialog" aria-labelledby="pd-title">
+    <div id="pd-panel" class="panel receipt">
+      <div class="zig zig--top" aria-hidden="true"></div>
+      <div class="panel-bar">
+        <p id="pd-counter" class="panel-counter"></p>
+        <button type="button" id="pd-close" class="btn btn--icon" aria-label="Close product">&times;</button>
+      </div>
+      <div id="pd-scroll" class="panel-scroll">
+        <p id="pd-live" class="sr-only" role="status" aria-live="polite"></p>
+        <div id="pd-content" class="pd">
+          <p class="rc-shop"><span>Allergen Mart</span><span id="pd-no"></span></p>
+          <div class="rc-hero">
+            <div id="pd-art" class="pd-art" aria-hidden="true"></div>
+            <div class="pd-titles">
+              <span id="pd-category" class="rc-sticker"></span>
+              <h2 id="pd-title" class="pd-title" tabindex="-1"></h2>
+              <p class="rc-script">Now reading the label!</p>
+            </div>
+          </div>
+
+          <dl id="pd-lines" class="rc-lines" aria-label="Ingredient lines, with estimated share"></dl>
+
+          <section class="pd-block" aria-labelledby="ring-pd-h">
+            <h3 id="ring-pd-h"><span class="ttl">How much of each?</span> <span class="h3-sub">Ring chart</span></h3>
+            <div class="pd-ring-wrap">
+              <div class="chart-box chart-box--ring"><canvas id="pd-ring" role="img" aria-labelledby="ring-pd-h"></canvas></div>
+              <ol id="pd-ring-list" class="sr-only" aria-label="Estimated share of each ingredient"></ol>
+            </div>
+            <ul id="pd-tier-legend" class="tier-legend" aria-label="Quality groups"></ul>
+          </section>
+
+          <section class="pd-block" aria-labelledby="allergen-pd-h">
+            <h3 id="allergen-pd-h"><span class="ttl">Allergens and diet</span></h3>
+            <ul id="pd-allergens" class="badges" aria-label="Allergens"></ul>
+            <ul id="pd-diet" class="badges" aria-label="Dietary facts"></ul>
+          </section>
+
+          <section class="pd-block" aria-labelledby="common-h">
+            <h3 id="common-h"><span class="ttl">How common is this allergen?</span></h3>
+            <p id="pd-common-intro" class="card-lede"></p>
+            <div id="pd-chart-box" class="chart-box chart-box--bar"><canvas id="pd-chart" role="img" aria-labelledby="common-h"></canvas></div>
+            <ul id="pd-common-list" class="plain-list"></ul>
+          </section>
+
+          <div class="rc-foot">
+            <p id="pd-cmp-note" class="pd-cmp-note" aria-live="polite"></p>
+            <div class="pd-cmp-actions">
+              <button type="button" id="pd-compare" class="btn" aria-pressed="false">Pick to compare</button>
+              <button type="button" id="pd-replace-0" class="btn" hidden></button>
+              <button type="button" id="pd-replace-1" class="btn" hidden></button>
+              <button type="button" id="pd-compare-go" class="btn btn--solid" hidden aria-haspopup="dialog"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel-nav">
+        <button type="button" id="pd-prev" class="btn"><span aria-hidden="true">&larr;</span> <span id="pd-prev-name"></span></button>
+        <button type="button" id="pd-next" class="btn"><span id="pd-next-name"></span> <span aria-hidden="true">&rarr;</span></button>
+      </div>
+      <div class="zig zig--bottom" aria-hidden="true"></div>
+    </div>
+  </dialog>
+
+  <!-- COMPARE: a receipt pop-up -->
+  <dialog id="compare-dialog" class="dialog dialog--wide" aria-labelledby="cmp-title">
+    <div id="cmp-panel" class="panel receipt">
+      <div class="zig zig--top" aria-hidden="true"></div>
+      <div class="panel-bar">
+        <p class="panel-counter">Compare two</p>
+        <button type="button" id="cmp-close" class="btn btn--icon" aria-label="Close comparison">&times;</button>
+      </div>
+      <div class="panel-scroll">
+        <div class="pd">
+          <p class="rc-shop"><span>Allergen Mart</span><span>Side by side</span></p>
+          <h2 id="cmp-title" class="pd-title" tabindex="-1" style="--cat: var(--blue)">Compare two</h2>
+          <p id="verdict-summary" class="verdict-summary" aria-live="polite"></p>
+          <div id="cmp-heads" class="cmp-heads"></div>
+
+          <section class="pd-block" aria-labelledby="ring-h">
+            <h3 id="ring-h"><span class="ttl">How processed?</span> <span class="h3-sub">Ring by ingredient quality</span></h3>
+            <p id="cmp-ring-note" class="card-lede" aria-live="polite"></p>
+            <div class="chart-box chart-box--ring"><canvas id="cmp-ring" role="img" aria-labelledby="ring-h ring-table-cap"></canvas></div>
+            <ul id="cmp-ring-legend" class="tier-legend" aria-label="Quality groups"></ul>
+            <div class="sr-only"><table class="data-table" id="cmp-ring-table">
+              <caption id="ring-table-cap">Share of estimated ingredient weight in each quality group, for each product</caption>
+              <thead></thead><tbody></tbody>
+            </table></div>
+          </section>
+
+          <section class="pd-block" aria-labelledby="heat-h">
+            <h3 id="heat-h"><span class="ttl">Which allergens?</span> <span class="h3-sub">Heatmap</span></h3>
+            <p class="card-lede">Left column: how common the allergen is across all recipes. Other columns: whether each product lists it.</p>
+            <div class="chart-box chart-box--heat"><canvas id="cmp-heat" role="img" aria-labelledby="heat-h heat-table-cap"></canvas></div>
+            <div class="sr-only"><table class="data-table" id="cmp-heat-table">
+              <caption id="heat-table-cap">Allergen groups: share of dataset recipes that list them, and whether each product lists them</caption>
+              <thead></thead><tbody></tbody>
+            </table></div>
+          </section>
+
+          <section class="pd-block" aria-labelledby="verdict-h">
+            <h3 id="verdict-h"><span class="ttl">Decide</span></h3>
+            <table class="data-table" id="verdict-table">
+              <caption>Side-by-side measures, with the side that comes out ahead</caption>
+              <thead><tr><th scope="col">Measure</th><th scope="col" id="vt-a">First</th><th scope="col" id="vt-b">Second</th><th scope="col">Ahead</th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <p class="fine">A guide built from listed ingredient names. It is not a nutrition label and not medical advice. Check the package.</p>
+          </section>
+
+          <div class="rc-foot">
+            <button type="button" id="cmp-swap" class="btn">Swap order</button>
+          </div>
+        </div>
+      </div>
+      <div class="zig zig--bottom" aria-hidden="true"></div>
+    </div>
+  </dialog>
+
+  <!-- AISLE INSIGHTS -->
+  <dialog id="insights-dialog" class="dialog dialog--wide" aria-labelledby="in-title">
+    <div id="in-panel" class="panel receipt">
+      <div class="zig zig--top" aria-hidden="true"></div>
+      <div class="panel-bar">
+        <p class="panel-counter">Aisle insights</p>
+        <button type="button" id="in-close" class="btn btn--icon" aria-label="Close insights">&times;</button>
+      </div>
+      <div class="panel-scroll">
+        <div class="pd">
+          <h2 id="in-title" class="pd-title" style="--cat: var(--blue)">Allergens across the aisle</h2>
+          <p id="in-intro" class="card-lede"></p>
+
+          <section class="pd-block" aria-labelledby="in-heat-h">
+            <div class="sec-head">
+              <h3 id="in-heat-h"><span class="ttl">Every product, every allergen</span></h3>
+              <div class="view-switch" role="group" aria-label="Show the allergen data as">
+                <button type="button" class="btn" id="in-view-heat" aria-pressed="true">Heatmap</button>
+                <button type="button" class="btn" id="in-view-table" aria-pressed="false">Table</button>
+              </div>
+            </div>
+            <div id="in-heat-box" class="chart-box chart-box--bigheat"><canvas id="in-heat" role="img" aria-labelledby="in-heat-h"></canvas></div>
+            <div id="in-table-box" class="table-scroll" hidden tabindex="0" role="region" aria-label="Allergen table, scrollable">
+              <table class="data-table" id="in-heat-table"><caption>Which allergen groups each product on the shelves lists</caption><thead></thead><tbody></tbody></table>
+            </div>
+          </section>
+
+          <section class="pd-block" aria-labelledby="in-bar-h">
+            <h3 id="in-bar-h"><span class="ttl">How common is each allergen?</span></h3>
+            <div class="chart-box chart-box--bar chart-box--tall"><canvas id="in-chart-allergens" role="img" aria-labelledby="in-bar-h"></canvas></div>
+            <ul id="in-allergen-list" class="plain-list"></ul>
+          </section>
+
+          <section class="pd-block" aria-labelledby="in-split-h">
+            <h3 id="in-split-h"><span class="ttl">With and without a listed allergen</span> <span class="h3-sub">Ring chart</span></h3>
+            <div class="chart-box chart-box--ring"><canvas id="in-chart-split" role="img" aria-labelledby="in-split-h"></canvas></div>
+            <p id="in-split-text" class="card-lede"></p>
+          </section>
+        </div>
+      </div>
+      <div class="zig zig--bottom" aria-hidden="true"></div>
+    </div>
+  </dialog>
+
+  <script src="vendor/chart.umd.js"></script>
+  <script src="vendor/chartjs-chart-matrix.min.js"></script>
+  <script src="vendor/gsap.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
